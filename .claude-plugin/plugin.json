@@ -1,0 +1,6 @@
+{
+  "name": "claude-skins",
+  "version": "0.4.0",
+  "description": "Claude Vi: tres temas con mascota pixel art (Claude Enhanced, Tokyo Night, Lofi Home), panel en vivo de subagentes, mascota que reacciona, tema automático por hora, barra de tareas y sonido.",
+  "types": "./types/index.d.ts"
+}
