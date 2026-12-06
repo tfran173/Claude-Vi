@@ -12,8 +12,8 @@ export type MoodState = {
   turnOn: boolean
 }
 
-export const HAPPY_MS = 4000
-export const WORRIED_MS = 3000
+export const HAPPY_MS = 7000
+export const WORRIED_MS = 5000
 export const SLEEP_AFTER_MS = 300_000
 
 export function initialMood(now: number): MoodState {

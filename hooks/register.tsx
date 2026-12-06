@@ -71,7 +71,7 @@ async function autoTheme($: Engine): Promise<void> {
 // Animo de la mascota (reposo, trabajando, feliz, preocupada, dormida).
 let mood: MoodState | undefined
 let moodTimer: { cancel: () => void } | undefined
-const MOOD_TICK_MS = 5000
+const MOOD_TICK_MS = 1000
 
 /** Aplica un evento al animo y redibuja el fondo solo si cambio. */
 async function feel($: Engine, event: MoodEvent): Promise<void> {

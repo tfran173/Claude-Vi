@@ -129,11 +129,73 @@ const OCTO_BLINK: Grid = overlay(16, 13, [
   { grid: [J('....', 'oo', '....', 'oo', '....'), J('....', 'kk', '....', 'kk', '....')], col: 0, row: 4 },
 ])
 
-function octopus(x: number, y: number, p: number, working: boolean): { css: string; svg: string } {
+const OCTO_PAL2: Pal = { ...OCTO_PAL, p: '#ff9fb0' }
+const EYE3: Grid = ['www', 'www']
+
+/** Mirada del pulpo pensando: la pupila (2 pixeles de alto) cambia de columna dentro del ojo de 3. */
+function octoLook(pos: number): Grid {
+  return overlay(16, 13, [
+    { grid: EYE3, col: 3, row: 4 },
+    { grid: EYE3, col: 10, row: 4 },
+    { grid: ['k', 'k'], col: 3 + pos, row: 4 },
+    { grid: ['k', 'k'], col: 10 + pos, row: 4 },
+  ])
+}
+
+/** Caras del pulpo: feliz (ojos ^^, mejillas, sonrisa), preocupado (ojos grandes, cejas, boca triste), dormido (ojos cerrados). */
+function octoFace(kind: 'happy' | 'worried' | 'sleeping'): Grid {
+  const patch: Grid = ['ooo', 'ooo']
+
+  if (kind === 'happy') {
+    return overlay(16, 13, [
+      { grid: ['kkk', 'kkk'], col: 3, row: 4 },
+      { grid: ['kkk', 'kkk'], col: 10, row: 4 },
+      { grid: ['w.', '..'], col: 3, row: 4 },
+      { grid: ['w.', '..'], col: 10, row: 4 },
+      { grid: ['pp'], col: 3, row: 6 },
+      { grid: ['pp'], col: 11, row: 6 },
+      { grid: ['oo'], col: 7, row: 6 },
+      { grid: ['k..k'], col: 6, row: 6 },
+      { grid: ['kk'], col: 7, row: 7 },
+    ])
+  }
+
+  if (kind === 'worried') {
+    return overlay(16, 13, [
+      { grid: EYE3, col: 3, row: 4 },
+      { grid: EYE3, col: 10, row: 4 },
+      { grid: ['k'], col: 4, row: 5 },
+      { grid: ['k'], col: 11, row: 5 },
+      { grid: ['..k', 'kk.'], col: 3, row: 2 },
+      { grid: ['k..', '.kk'], col: 10, row: 2 },
+      { grid: ['k..k'], col: 6, row: 7 },
+    ])
+  }
+
+  return overlay(16, 13, [
+    { grid: patch, col: 3, row: 4 },
+    { grid: patch, col: 10, row: 4 },
+    { grid: ['kkk'], col: 3, row: 5 },
+    { grid: ['kkk'], col: 10, row: 5 },
+  ])
+}
+
+const isFaceMood = (m: Mood): m is 'happy' | 'worried' | 'sleeping' => m === 'happy' || m === 'worried' || m === 'sleeping'
+
+function octopus(x: number, y: number, p: number, mood: Mood): { css: string; svg: string } {
+  const working = mood === 'working'
   const legSeconds = working ? 0.4 : 0.9
   const legs = cycle('oct', [rects(OCTO_LEGS_A, OCTO_PAL), rects(OCTO_LEGS_B, OCTO_PAL)], legSeconds)
-  const eyes = blink('octb', rects(OCTO_BLINK, OCTO_PAL), working ? 3 : 5)
+  const blinkEyes = blink('octb', rects(OCTO_BLINK, OCTO_PAL), 5)
+  const look = cycle('octl', [0, 1, 2, 1].map(i => rects(octoLook(i), OCTO_PAL2)), 2.4)
   const head = rects(OCTO_HEAD, OCTO_PAL)
+  let eyes = { css: blinkEyes.css, svg: blinkEyes.svg }
+
+  if (isFaceMood(mood)) {
+    eyes = { css: '', svg: `<g class="face">${rects(octoFace(mood), OCTO_PAL2)}</g>` }
+  } else if (working) {
+    eyes = look
+  }
   // Las patas se dibujan 9 filas mas abajo que la cabeza.
   const body = `<g class="octbob">${head}<g transform="translate(0 9)">${legs.svg}</g>${eyes.svg}</g>`
   // Reposo: de vez en cuando da un saltito. Trabajando: tres puntitos de "pensando".
@@ -143,12 +205,13 @@ function octopus(x: number, y: number, p: number, working: boolean): { css: stri
     '.odot{animation:odot 1.2s step-end infinite}.odot2{animation-delay:.4s}.odot3{animation-delay:.8s}'
   const dot = (cls: string, dx: number): string =>
     `<rect class="odot ${cls}" x="${x + dx}" y="${y - 30}" width="8" height="8" fill="#d97757" opacity=".15"/>`
+  // Feliz: saltitos seguidos.
+  const joyHop = '@keyframes ojoy{0%{transform:translateY(0)}50%{transform:translateY(-14px)}}.ojoy{animation:ojoy .5s step-end infinite}'
+  const still = mood === 'happy' ? `<g class="ojoy">${place(x, y, p, body)}</g>` : `<g class="ohop">${place(x, y, p, body)}</g>`
 
   return {
-    css: legs.css + eyes.css + BOB('octbob', legSeconds) + (working ? dots : hop),
-    svg: working
-      ? place(x, y, p, body) + dot('odot1', 36) + dot('odot2', 60) + dot('odot3', 84)
-      : `<g class="ohop">${place(x, y, p, body)}</g>`,
+    css: legs.css + eyes.css + BOB('octbob', legSeconds) + (working ? dots : mood === 'happy' ? joyHop : hop),
+    svg: working ? place(x, y, p, body) + dot('odot1', 36) + dot('odot2', 60) + dot('odot3', 84) : still,
   }
 }
 
@@ -174,15 +237,30 @@ const KOI_BODY: Grid = [
 const KOI_TAIL_A: Grid = ['.....B', '...BBB', 'bbBBB.', 'bbBB..', 'bbbB..', 'bbB...', 'bB....', 'B.....', '......', '......']
 const KOI_TAIL_B: Grid = ['......', '......', 'B.....', 'bB....', 'bbB...', 'bbbB..', 'bbBB..', 'bbBBB.', '...BBB', '.....B']
 
-function koi(x: number, y: number, p: number, working: boolean): { css: string; svg: string } {
-  const body = rects(KOI_BODY, KOI_PAL)
+const KOI_PAL2: Pal = { ...KOI_PAL, P: '#ff9fc0' }
+
+function koiFace(kind: 'happy' | 'worried' | 'sleeping'): string {
+  const parts =
+    kind === 'happy'
+      ? [{ grid: ['kk'], col: 6, row: 3 }, { grid: ['PP'], col: 7, row: 4 }]
+      : kind === 'worried'
+        ? [{ grid: ['ww', 'wk'], col: 6, row: 3 }, { grid: ['..k'], col: 5, row: 2 }]
+        : [{ grid: ['bb'], col: 6, row: 3 }, { grid: ['.k'], col: 6, row: 3 }]
+
+  return `<g class="face">${rects(overlay(24, 10, parts), KOI_PAL2)}</g>`
+}
+
+function koi(x: number, y: number, p: number, mood: Mood): { css: string; svg: string } {
+  const working = mood === 'working'
+  const face = isFaceMood(mood) ? koiFace(mood) : ''
+  const body = rects(KOI_BODY, KOI_PAL) + face
   const tail = cycle(
     'koit',
     [
       `<g transform="translate(19 0)">${rects(KOI_TAIL_A, KOI_PAL)}</g>`,
       `<g transform="translate(19 0)">${rects(KOI_TAIL_B, KOI_PAL)}</g>`,
     ],
-    working ? 0.35 : 1.2,
+    working ? 0.35 : mood === 'sleeping' ? 2.4 : 1.2,
   )
   // Vuelta rapida por la pantalla: sale por la izquierda y vuelve a entrar por la derecha.
   const lap = working
@@ -307,13 +385,45 @@ const laptopRows = (screen: Grid): Grid => [
 const HEART: Grid = ['.h.h.', 'hhhhh', 'hhhhh', '.hhh.', '..h..']
 const HEART_PAL: Pal = { h: '#ef7f9a' }
 
-function cat(x: number, y: number, p: number, working: boolean): { css: string; svg: string } {
+function catFace(kind: 'happy' | 'worried' | 'sleeping'): string {
+  const patch: Grid = ['ccc', 'ccc']
+  const parts =
+    kind === 'happy'
+      ? [
+          { grid: patch, col: 3, row: 4 },
+          { grid: patch, col: 10, row: 4 },
+          { grid: ['.e.', 'e.e'], col: 3, row: 4 },
+          { grid: ['.e.', 'e.e'], col: 10, row: 4 },
+          { grid: ['n'], col: 3, row: 6 },
+          { grid: ['n'], col: 12, row: 6 },
+        ]
+      : kind === 'worried'
+        ? [
+            { grid: ['eee', 'epe'], col: 3, row: 4 },
+            { grid: ['eee', 'epe'], col: 10, row: 4 },
+            { grid: ['..L', 'LL.'], col: 3, row: 2 },
+            { grid: ['L..', '.LL'], col: 10, row: 2 },
+            { grid: ['K..K'], col: 6, row: 8 },
+          ]
+        : [
+            { grid: patch, col: 3, row: 4 },
+            { grid: patch, col: 10, row: 4 },
+            { grid: ['eee'], col: 3, row: 5 },
+            { grid: ['eee'], col: 10, row: 5 },
+          ]
+
+  return `<g class="face">${rects(overlay(20, 16, parts), CAT_PAL)}</g>`
+}
+
+function cat(x: number, y: number, p: number, mood: Mood): { css: string; svg: string } {
+  const working = mood === 'working'
+  const face = isFaceMood(mood) ? catFace(mood) : ''
   const tails = [
     overlay(20, 16, [{ grid: CAT_TAIL_A, col: 14, row: 6 }]),
     overlay(20, 16, [{ grid: CAT_TAIL_B, col: 14, row: 5 }]),
   ]
   const tail = cycle('catt', tails.map(t => rects(t, CAT_PAL)), working ? 0.8 : 2.2)
-  const eyes = blink('catb', rects(CAT_BLINK, CAT_PAL), 5.5, 90, 94)
+  const eyes = isFaceMood(mood) ? { css: '', svg: '' } : blink('catb', rects(CAT_BLINK, CAT_PAL), 5.5, 90, 94)
   let css = tail.css + eyes.css
   let extra = ''
 
@@ -344,7 +454,7 @@ function cat(x: number, y: number, p: number, working: boolean): { css: string; 
 
   return {
     css,
-    svg: place(x, y, p, `${rects(CAT_BODY, CAT_PAL)}${tail.svg}${eyes.svg}${extra}`),
+    svg: place(x, y, p, `${rects(CAT_BODY, CAT_PAL)}${tail.svg}${eyes.svg}${face}${extra}`),
   }
 }
 
@@ -356,8 +466,9 @@ const wrap = (css: string, defs: string, inner: string): string =>
   `<svg xmlns="http://www.w3.org/2000/svg" viewBox="0 0 1000 600" preserveAspectRatio="xMaxYMax slice">` +
   `<style>${css}</style><defs>${defs}</defs>${inner}</svg>`
 
-function enhancedScene(working: boolean): string {
-  const o = octopus(832, 396, 8, working)
+function enhancedScene(mood: Mood): string {
+  const working = mood === 'working'
+  const o = octopus(832, 396, 8, mood)
   const sparkle = (cls: string, x: number, y: number): string =>
     `<rect class="${cls}" x="${x}" y="${y}" width="8" height="8" fill="#d97757" opacity=".4"/>`
   const speed = working ? 0.5 : 1
@@ -384,10 +495,10 @@ function enhancedScene(working: boolean): string {
   return wrap(css, defs, inner)
 }
 
-function tokyoScene(working: boolean): string {
+function tokyoScene(mood: Mood): string {
   const a = algae(872, 356, 8)
-  const k = koi(764, 330, 8, working)
-  const b = bubbles(772, 340, working ? 1.4 : 3)
+  const k = koi(764, 330, 8, mood)
+  const b = bubbles(772, 340, mood === 'working' ? 1.4 : 3)
   const star = (cls: string, x: number, y: number, s: number): string =>
     `<rect class="${cls}" x="${x}" y="${y}" width="${s}" height="${s}" fill="#e6e9ff" opacity=".6" shape-rendering="crispEdges"/>`
   const css = TWINKLE('st1', 3.2) + TWINKLE('st2', 4.1) + TWINKLE('st3', 2.7) + a.css + k.css + b.css
@@ -417,8 +528,8 @@ function tokyoScene(working: boolean): string {
   return wrap(css, defs, inner)
 }
 
-function lofiScene(working: boolean): string {
-  const c = cat(800, 372, 8, working)
+function lofiScene(mood: Mood): string {
+  const c = cat(800, 372, 8, mood)
   const css =
     '@keyframes lamp{0%{opacity:.55}50%{opacity:.7}}.lamp{animation:lamp 6s step-end infinite}' + c.css
 
@@ -446,7 +557,7 @@ function lofiScene(working: boolean): string {
 
 export type SkinId = 'enhanced' | 'tokyo' | 'lofi'
 
-const SCENES: Record<SkinId, (working: boolean) => string> = {
+const SCENES: Record<SkinId, (mood: Mood) => string> = {
   enhanced: enhancedScene,
   tokyo: tokyoScene,
   lofi: lofiScene,
@@ -521,7 +632,7 @@ export function sceneSource(scene: string, mood: Mood): { source: string; alt: s
   let source = cache.get(key)
 
   if (source === undefined) {
-    const base = SCENES[scene](mood === 'working')
+    const base = SCENES[scene](mood)
     const mark = moodMark(scene, mood)
     source = base.replace('</style>', `${mark.css}</style>`).replace(/<\/svg>$/, `${mark.svg}</svg>`)
     cache.set(key, source)

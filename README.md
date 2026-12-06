@@ -25,7 +25,7 @@ Un mod para la app de escritorio de Claude Code que cambia cómo se ve y suena, 
 - Si la pantalla no coloca el panel, las mismas filas aparecen sobre el cuadro de mensaje.
 
 ### Mascota reactiva
-Feliz cuando termina, preocupada si falla una herramienta o hay un error, y dormida con «zZ» tras unos 5 minutos sin actividad.
+Cada mascota cambia de cara según el ánimo: feliz al terminar (ojos brillantes, mejillas, chispas), preocupada si falla una herramienta o hay un error (ojos grandes, cejas, gotita y «!») y dormida con «zZ» tras unos 5 minutos sin actividad. Mientras trabaja, el pulpito mueve la mirada de lado a lado.
 
 ### Tema automático
 `/tema auto` pone Lofi Home de 7 a 19 h y Tokyo Night el resto del día. `/tema auto off` lo apaga; elegir un tema a mano también.
